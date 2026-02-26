@@ -67,7 +67,19 @@ Be thorough - this research will inform all implementation decisions.
 
 **Actor:** Main agent
 
-This is the most critical phase. The agent asks the user MANY questions to fully clarify scope, preferences, constraints, and decisions.
+This is the most critical phase. The agent asks the user MANY questions to fully clarify scope, preferences, constraints, and decisions. The goal is production-ready clarity - every ambiguity resolved, every edge case addressed, every integration specified.
+
+### 3a. User's Workspace Research
+
+Before asking questions, research the user's broader workspace for business context:
+
+1. Explore the user's project directory structure, any existing CLAUDE.md files, README files, or documentation
+2. Identify existing projects, communities, business context, revenue streams, audiences
+3. Find existing code, tools, style guides, or assets that could be leveraged
+4. Understand the user's workflow patterns, communication style, and technical preferences
+5. This context informs smarter, more relevant discovery questions
+
+### 3b. Comprehensive Q&A
 
 1. Read ALL research files from Phase 2
 2. Read template: `artifact-templates/discovery.md`
@@ -81,13 +93,47 @@ This is the most critical phase. The agent asks the user MANY questions to fully
    - Testing and deployment strategy
    - Edge cases and error handling
    - Performance and scale requirements
+   - Content strategy and output formats (if applicable)
+   - Error alerting and monitoring
+   - Security and secrets management
+   - CLI/API interface design
+   - Breaking/edge case workflows
+   - Weekend/scheduling behavior
+   - Quality gates and acceptance criteria
+   - Analytics and feedback loops
    - Any domain-specific decisions
 4. Use AskUserQuestion tool for each batch of questions
 5. After EVERY question is answered, store the Q&A in DISCOVERY.md
 6. Continue asking until the full scope is clear - err on the side of asking too many questions
 7. Number every decision (D1, D2, D3...) for cross-referencing
 
-**Output:** `DISCOVERY.md` - the top authority document for all decisions
+### 3c. Discovery Completeness Check (MANDATORY)
+
+**Before moving to Phase 4, the agent MUST perform a self-audit.** This is not optional.
+
+1. Re-read the complete DISCOVERY.md and all research files
+2. For EACH of the following categories, verify that sufficient decisions exist. If any category has gaps, ask MORE questions before proceeding:
+
+   | Category | Check |
+   |----------|-------|
+   | **Data model** | Are all entities, schemas, and relationships defined? |
+   | **Every external service** | Is every API, tool, and integration fully specified (auth method, endpoints, rate limits, fallback)? |
+   | **Every content type/output** | Is the exact format, length, tone, and structure defined? |
+   | **Error handling** | What happens when each component fails? Alerting strategy? |
+   | **Security** | How are secrets stored? What access patterns exist? |
+   | **Testing strategy** | How will each component be tested? What does "working" mean? |
+   | **Edge cases** | Slow days, breaking events, partial failures, retries, rate limits? |
+   | **Performance** | Speed requirements, cost budgets, concurrency limits? |
+   | **User workflow** | How does the user interact with the system day-to-day? |
+   | **Deployment** | Where does it run? How is it triggered? How is it monitored? |
+   | **Platform-specific constraints** | Character limits, media specs, API quirks per platform? |
+   | **Existing assets** | What code, templates, accounts, credentials already exist? |
+
+3. Ask yourself: **"If an execution agent read only DISCOVERY.md, could it make every implementation decision without guessing?"** If the answer is NO, identify the gaps and ask more questions.
+
+4. Only proceed to Phase 4 when the answer is YES.
+
+**Output:** `DISCOVERY.md` - the top authority document for all decisions, verified complete
 
 ---
 
@@ -132,23 +178,63 @@ Follow template: ~/.claude/skills/m2c1/artifact-templates/research-file.md
 
 ## Phase 5: Tool Setup
 
-**Actor:** Main agent + user
+**Actor:** Main agent (with user providing login credentials when needed)
 
-1. Main agent reads all second-wave research files
-2. Compiles a list of all tools, MCP servers, API keys, and configurations needed
-3. Presents the list to the user with clear instructions:
-   - Which MCP servers to add (with exact `claude mcp add-json` commands)
-   - Which API keys to obtain and where
-   - Which accounts to create
-   - Which configurations the agent will handle via Playwright (with user's manual login if needed)
-4. User enables configurations and restarts Claude Code if MCP servers were added
-5. Agent performs browser-based setup tasks via Playwright:
-   - Creating webhook endpoints
-   - Configuring project settings in external dashboards
-   - Setting environment variables in hosting platforms
-   - Any other "human steps" that can be done in browser
+**This phase is MANDATORY.** The agent must actually configure every tool - not just list what's needed. The agent autonomously completes all "human steps" via Playwright browser automation, only asking the user for credentials it cannot obtain on its own.
 
-**Output:** All tools configured and ready
+### 5a. Tool Inventory
+
+1. Read all second-wave research files
+2. Compile a comprehensive inventory of EVERY tool, service, API, and configuration needed:
+
+   | Category | Examples |
+   |----------|----------|
+   | **MCP servers** | Any new MCP servers to install and configure |
+   | **API keys** | Every external API that needs a key/token |
+   | **Accounts** | Services where accounts need to be created |
+   | **Browser sessions** | Services requiring login cookies for Playwright |
+   | **CLI tools** | Any CLI tools to install (npm, pip, brew, etc.) |
+   | **Environment variables** | Every .env variable the project needs |
+   | **Configuration files** | Any config files to create (JSON, YAML, etc.) |
+
+3. For each tool, classify the setup action:
+   - **Agent can do autonomously** - install via CLI, generate config files, etc.
+   - **Agent can do via Playwright** - sign up, generate API keys, configure settings in browser dashboards
+   - **Requires user credentials** - user must provide login credentials for the agent to use in Playwright
+   - **User must do manually** - truly cannot be automated (e.g., phone verification, payment)
+
+### 5b. Credential Collection
+
+1. Present the user with a clear list of credentials needed:
+   - Which services need login (username/password or existing browser session)
+   - Which API keys the user already has
+   - Which accounts need to be created (agent will create them if possible)
+2. Ask the user to provide credentials or log into services so the agent can capture session cookies
+
+### 5c. Autonomous Configuration
+
+The agent MUST execute these steps, not just document them:
+
+1. **Install MCP servers** - Run `claude mcp add-json` commands, verify they load
+2. **Install CLI tools** - Run install commands, verify with `--version`
+3. **Generate API keys** - Navigate to service dashboards via Playwright, create API keys, copy them to `.env`
+4. **Configure services** - Set up webhooks, create projects, configure settings in external dashboards via Playwright
+5. **Export browser sessions** - Save Playwright `storage_state()` for services requiring persistent login
+6. **Create .env file** - Write all API keys, tokens, and configuration to the project's `.env` file
+7. **Create config files** - Generate any JSON/YAML configuration files needed
+8. **Install dependencies** - Run package manager install commands
+
+### 5d. Setup Verification
+
+After each tool is configured, immediately test it:
+- Make a test API call with each API key
+- Verify each MCP server responds
+- Verify each CLI tool runs
+- Verify each browser session is valid
+
+If any setup fails, debug and retry before moving on. Only escalate to user if truly stuck.
+
+**Output:** All tools configured, credentials stored, dependencies installed, everything verified working
 
 ---
 
@@ -156,13 +242,43 @@ Follow template: ~/.claude/skills/m2c1/artifact-templates/research-file.md
 
 **Actor:** Main agent
 
-1. Test every MCP server connection (call a simple read/list operation)
-2. Verify every API key works (make a test API call)
-3. Verify every CLI tool is available (run version/help command)
-4. Test Playwright can navigate to relevant service dashboards
-5. Report any failures to user for resolution
+**This phase is MANDATORY and cannot be skipped.** Every single tool must be verified with a real operation before proceeding. If Phase 5d already verified tools inline, this phase serves as a comprehensive re-verification and produces the formal verification report.
 
-**Output:** All tools verified working
+### Verification Protocol
+
+For EACH tool in the inventory, perform the appropriate verification:
+
+| Tool Type | Verification Method |
+|-----------|-------------------|
+| **MCP server** | Call a real read/list operation. Verify response is valid. |
+| **API key** | Make a real API call (not just auth check). Verify response data. |
+| **CLI tool** | Run `--version` or `--help`. Verify expected output. |
+| **Browser session** | Navigate to the service dashboard via Playwright. Verify logged-in state. |
+| **Database** | Create a test table, insert a row, query it, delete it. |
+| **File system** | Verify all required directories exist and are writable. |
+| **Config file** | Parse the config, verify all required keys are present and valid. |
+| **Environment vars** | Verify all required .env variables are set and non-empty. |
+
+### Verification Report
+
+Create a verification report at `.claude/orchestration-<slug>/reports/tool-verification.md`:
+
+```
+| Tool | Type | Status | Test Performed | Notes |
+|------|------|--------|---------------|-------|
+| Playwright MCP | MCP | PASS | Navigated to google.com | - |
+| Anthropic API | API Key | PASS | Listed models | - |
+| ...
+```
+
+### Failure Protocol
+
+- If ANY tool fails verification: debug, fix, and re-verify
+- If a tool cannot be fixed: escalate to user with specific error details
+- **Do NOT proceed to Phase 7 until ALL tools pass verification**
+- The verification report must show 100% PASS before moving on
+
+**Output:** Verification report with all tools confirmed working
 
 ---
 
@@ -170,30 +286,81 @@ Follow template: ~/.claude/skills/m2c1/artifact-templates/research-file.md
 
 **Actor:** Parallel background subagents
 
-Create project-level skills for each important tool, domain, and testing strategy.
+**This phase is MANDATORY and cannot be skipped.** Skills are the knowledge layer that execution agents read to understand HOW to use every tool, service, and pattern in the project. Without skills, execution agents operate blind - they'll guess at API shapes, miss edge cases, and produce brittle code. Every tool, every external service, every research domain, and every testing strategy MUST have a corresponding skill.
 
-1. Main agent identifies what skills are needed:
-   - One skill per new external tool/MCP server
-   - One skill per important research domain
-   - One skill per unique testing strategy (including human-emulating test patterns with relevant assets/fixtures)
-2. Spawn background subagents to create each skill:
+### 7a. Skill Inventory (MANDATORY)
+
+The main agent MUST create skills for ALL of the following categories. This is not a suggestion - it is a requirement. Review each category against the project's research files and DISCOVERY.md:
+
+| Category | What to Create | Example |
+|----------|---------------|---------|
+| **Each external tool/API** | One skill per external service the project integrates with | `apify-twitter-scraping`, `blotato-api`, `whisper-transcription` |
+| **Each MCP server** | One skill per MCP server used in the project | `playwright-automation`, `notion-mcp` |
+| **Each external data source** | One skill per data source the project reads from | `rss-feed-collection`, `reddit-praw`, `hackernews-algolia` |
+| **Each research domain** | One skill per major research area from Phase 2/4 | `content-synthesis-pipeline`, `topic-clustering`, `voice-style-extraction` |
+| **Each testing strategy** | One skill per unique testing approach | `pipeline-dry-run-testing`, `playwright-e2e-testing`, `api-integration-testing` |
+| **Each unique framework/library** | One skill per framework that's non-trivial to use | `sentence-transformers-clustering`, `click-cli-framework`, `jinja2-templates` |
+| **Each distribution channel** | One skill per platform content is distributed to | `x-articles-playwright`, `skool-posting`, `linkedin-distribution` |
+| **Project architecture** | One skill documenting the overall project structure | `pulse-engine-architecture` (or project-specific equivalent) |
+
+### 7b. Skill Content Requirements
+
+Each skill MUST include (not optional):
+
+1. **What it is** - Clear description of the tool/domain
+2. **When to use it** - Trigger conditions for execution agents
+3. **Authentication/setup** - How to authenticate, what env vars are needed
+4. **Key API patterns** - Request/response formats, code examples, endpoint URLs
+5. **Rate limits and constraints** - What limits exist, how to handle them
+6. **Common pitfalls** - Specific things that go wrong and how to avoid them
+7. **Testing strategy** - How to verify this component works, what test fixtures are needed
+8. **Cost implications** - API costs, rate limit costs, any budget considerations
+9. **References** - Links to research files for deeper context
+
+### 7c. Skill Creation Process
+
+1. Main agent compiles the full skill inventory from 7a
+2. For each skill, spawn a background subagent:
 
 ```
 Create a Claude Code skill at: .claude/skills/<skill-name>/SKILL.md
 
-The skill should document:
+Read these files first for context:
+- DISCOVERY.md at: .claude/orchestration-<slug>/DISCOVERY.md
+- Relevant research files at: .claude/orchestration-<slug>/research/
+- Tool verification report at: .claude/orchestration-<slug>/reports/tool-verification.md
+
+The skill MUST document (all required):
 - What the tool/domain is and when to use it
-- Key commands, APIs, or patterns
-- Common pitfalls
+- Authentication and setup (env vars, API keys, session cookies)
+- Key commands, APIs, endpoints, or patterns with code examples
+- Rate limits, constraints, and cost implications
+- Common pitfalls with specific mitigations
 - Testing strategies and relevant test assets/fixtures
 - References to research files for deeper context
 
-Follow Claude Code skill format (SKILL.md with YAML frontmatter: name, description).
+Follow Claude Code skill format:
+---
+name: <skill-name>
+description: <What it does>. Use when <trigger conditions>.
+---
+
+Save to: .claude/skills/<skill-name>/SKILL.md
 ```
 
-3. Wait for all skill creation subagents to complete
+3. Wait for ALL skill creation subagents to complete
+4. Verify every skill file exists and contains all required sections
 
-**Output:** Skills in `.claude/skills/`
+### 7d. Skill Completeness Check
+
+Before proceeding, verify:
+- Every tool from the verification report has a corresponding skill
+- Every research domain has a corresponding skill
+- Every testing strategy has a corresponding skill
+- Every external data source has a corresponding skill
+- No skill is a stub or placeholder - all contain actionable implementation guidance
+
+**Output:** Comprehensive skills in `.claude/skills/`, one per tool/domain/strategy/source
 
 ---
 
