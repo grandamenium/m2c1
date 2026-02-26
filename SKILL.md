@@ -41,6 +41,9 @@ A generalizable framework for autonomous software development. Converts a user's
 5. **Tool-aware** - researches and configures MCP servers, CLIs, external services
 6. **Agent-autonomous** - agents do "human steps" in browser, only truly manual steps require user
 7. **Generalizable** - works for any software type (SaaS, API, CLI, mobile, etc.)
+8. **Discovery completeness** - self-audits discovery questions before proceeding; asks "could an agent implement this without guessing?"
+9. **Mandatory tool setup** - agent autonomously configures all tools via Playwright + CLI, not just lists requirements
+10. **Mandatory skill creation** - every tool, research domain, external source, testing strategy, and unique framework gets a dedicated skill file for execution agents to read
 
 ## Quick Start
 
